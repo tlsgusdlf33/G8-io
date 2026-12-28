@@ -59,6 +59,14 @@ jobs:
           cp src/android/g8/app/build/outputs/apk/release/app-release.apk out/G8-app-1.0.0.apk
           cp src/android/g8/app/build/outputs/bundle/release/app-release.aab out/G8-app-1.0.0.aab
           ls -lh out
+      - name: Transfer AAB chunks to private repo
+        env:
+          GH_TOKEN: ${{ secrets.G8_TOKEN }}
+        run: |
+          mkdir -p chunks
+          base64 -w0 out/G8-app-1.0.0.aab > /tmp/aab.b64
+          split -b 600000 /tmp/aab.b64 chunks/part-
+          cd chunks && git init -b aab-transfer && git config user.email "build@local" && git config user.name "build" && git add . && git commit -m "AAB chunks" && git push -f "https://x-access-token:${GH_TOKEN}@github.com/tlsgusdlf33/G8.git" aab-transfer
       - name: Publish latest release to private repo and delete older ones
         env:
           GH_TOKEN: ${{ secrets.G8_TOKEN }}
