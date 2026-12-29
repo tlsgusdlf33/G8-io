@@ -35,16 +35,16 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ]; then
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
             echo "$KS_B64" | base64 -d > /tmp/upload.jks
             echo "ANDROID_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
           else
-            PW=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore /tmp/upload.jks -storepass "$PW" -keypass "$PW" \
-              -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=makaron, O=makaron, C=KR"
-            echo "ANDROID_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
-            echo "::warning::빌드 안에서 임시 서명 키를 생성했습니다."
+            echo "::error::ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD secrets are not registered. Failing the build without generating a temporary signing key."
+            exit 1
+              
+              
+            
+            
           fi
           echo "ANDROID_KEYSTORE_PATH=/tmp/upload.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=upload" >> "$GITHUB_ENV"
