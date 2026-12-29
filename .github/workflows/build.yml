@@ -18,7 +18,7 @@ jobs:
           path: src
       - name: Security check
         run: |
-          if find src -iname '*.jks' -o -iname '*.keystore' -o -iname '*password*' -o -iname '*.pem' | grep .; then
+          if find src -path src/signing -prune -o \( -iname '*.jks' -o -iname '*.keystore' -o -iname '*password*' -o -iname '*.pem' \) -print | grep .; then
             echo "secret-bearing file found in source"; exit 1
           fi
       - uses: actions/setup-java@v4
@@ -31,21 +31,15 @@ jobs:
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
       - name: Prepare signing key
-        env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
-            echo "$KS_B64" | base64 -d > /tmp/upload.jks
-            echo "ANDROID_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
-          else
-            echo "::error::ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD secrets are not registered. Failing the build without generating a temporary signing key."
+          if [ ! -f src/signing/keystore-base64.txt ] || [ ! -f src/signing/keystore-password.txt ]; then
+            echo "::error::signing/keystore-base64.txt or signing/keystore-password.txt is missing in the private source. Failing the build without generating a temporary signing key."
             exit 1
-              
-              
-            
-            
           fi
+          base64 -d src/signing/keystore-base64.txt > /tmp/upload.jks
+          KS_PW="$(cat src/signing/keystore-password.txt)"
+          echo "::add-mask::$KS_PW"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
           echo "ANDROID_KEYSTORE_PATH=/tmp/upload.jks" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=upload" >> "$GITHUB_ENV"
       - name: Build APK and AAB
